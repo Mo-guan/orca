@@ -49,10 +49,17 @@ export function RuntimeHostAccessForm({
   const t = useTranslate()
   const [allowLoopback, setAllowLoopback] = useState(false)
   const parsed = useMemo(() => parseHostAccessLink(accessLink), [accessLink])
+  const isPersonalRelayBridge =
+    parsed.ok &&
+    parsed.value.endpointKind === 'loopback' &&
+    parsed.value.displayEndpoint === '127.0.0.1:16768'
   const tunnelOverrideEnabled =
-    allowLoopback && parsed.ok && parsed.value.endpointKind === 'loopback'
+    allowLoopback && parsed.ok && parsed.value.endpointKind === 'loopback' && !isPersonalRelayBridge
   const loopbackBlocked =
-    parsed.ok && parsed.value.endpointKind === 'loopback' && !tunnelOverrideEnabled
+    parsed.ok &&
+    parsed.value.endpointKind === 'loopback' &&
+    !tunnelOverrideEnabled &&
+    !isPersonalRelayBridge
   const [attempted, setAttempted] = useState(false)
   const inputError = (attempted || accessLink.trim() !== '') && !parsed.ok
   const describedBy = failure
@@ -154,7 +161,7 @@ export function RuntimeHostAccessForm({
         </div>
       ) : null}
 
-      {parsed.ok && parsed.value.endpointKind === 'loopback' ? (
+      {parsed.ok && parsed.value.endpointKind === 'loopback' && !isPersonalRelayBridge ? (
         <label className="flex items-start gap-2 text-sm">
           <Checkbox
             className="mt-0.5"

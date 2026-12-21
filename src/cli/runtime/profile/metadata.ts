@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
-import { join } from 'node:path'
-import { readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import {
   findTransport,
   getRuntimeMetadataPath,
@@ -79,13 +79,39 @@ export function getDefaultUserDataPath(
   return getPlatformUserDataPath(platform, homeDir)
 }
 
+export function isPersonalCliInstall(
+  env: NodeJS.ProcessEnv = process.env,
+  entryPath: string | undefined = process.argv[1],
+  resourcesPath: string | undefined = process.resourcesPath
+): boolean {
+  if (env.ORCA_PERSONAL === '1') {
+    return true
+  }
+  const candidates: string[] = []
+  if (resourcesPath) {
+    candidates.push(join(resourcesPath, 'personal-desktop', 'companion.mjs'))
+  }
+  if (env.ORCA_CLI_APP_ROOT) {
+    candidates.push(join(dirname(env.ORCA_CLI_APP_ROOT), 'personal-desktop', 'companion.mjs'))
+  }
+  if (entryPath) {
+    // Packaged CLI runs from <resources>/app.asar.unpacked/out/cli/index.js.
+    candidates.push(
+      join(resolve(entryPath, '..', '..', '..', '..'), 'personal-desktop', 'companion.mjs')
+    )
+  }
+  return candidates.some((candidate) => existsSync(candidate))
+}
+
 /** The packaged app's own default profile, ignoring any CLI override. */
 export function getPlatformUserDataPath(
   platform: NodeJS.Platform = process.platform,
-  homeDir = homedir()
+  homeDir = homedir(),
+  personal: boolean = isPersonalCliInstall()
 ): string {
+  const folderName = personal ? 'Orca Personal' : 'orca'
   if (platform === 'darwin') {
-    return join(homeDir, 'Library', 'Application Support', 'orca')
+    return join(homeDir, 'Library', 'Application Support', folderName)
   }
   if (platform === 'win32') {
     const appData = process.env.APPDATA
@@ -95,8 +121,8 @@ export function getPlatformUserDataPath(
         'APPDATA is not set, so the Orca runtime metadata path cannot be resolved.'
       )
     }
-    return join(appData, 'orca')
+    return join(appData, folderName)
   }
   // Match Electron’s packaged userData path.
-  return join(process.env.XDG_CONFIG_HOME || join(homeDir, '.config'), 'orca')
+  return join(process.env.XDG_CONFIG_HOME || join(homeDir, '.config'), folderName)
 }
