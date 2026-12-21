@@ -1,6 +1,5 @@
 import {
   findInstallerAssetName,
-  getReleaseRepoForChannel,
   getVersionChannel,
   hasInstallableArtifactForPlatform,
   normalizeTagToVersion,
@@ -8,6 +7,7 @@ import {
   type ReleaseBuild,
   type ReleaseChannel
 } from '../../../shared/updater/release-channel'
+import { getActiveReleaseRepoForChannel } from './updater-release-repo'
 import { getMainHttpClient } from '../../network/http-client'
 import {
   getGhRateLimitBlockedUntilMs,
@@ -166,7 +166,7 @@ async function fetchReleaseBuildsPage(
   arch: string | undefined = platform === process.platform ? process.arch : undefined,
   requiredAsset?: string
 ): Promise<{ builds: ReleaseBuild[]; isLastPage: boolean }> {
-  const repo = getReleaseRepoForChannel(channel)
+  const repo = getActiveReleaseRepoForChannel(channel)
   // Skip a known-exhausted token bucket and try the separate per-IP quota.
   const credential = await resolveReleaseApiToken()
   const tokenBucketBlocked =
@@ -264,6 +264,6 @@ export function resolveTargetBuild(channel: ReleaseChannel, tag: string): Resolv
   if (!isValidVersion(version)) {
     throw new UpdaterCodedError('invalidReleaseTag', { tag })
   }
-  const repo = getReleaseRepoForChannel(channel)
+  const repo = getActiveReleaseRepoForChannel(channel)
   return { tag, version, feedUrl: getReleaseDownloadUrlForRepo(repo, tag) }
 }

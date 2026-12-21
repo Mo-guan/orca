@@ -9,6 +9,7 @@ module.exports = ({ config }) => ({
     ? {
         name: 'Orca Personal',
         scheme: 'orca-personal',
+        extra: { ...config.extra, personal: true, releaseRepo: 'Mo-guan/orca' },
         android: { ...config.android, package: 'dev.moguan.orca', googleServicesFile: undefined }
       }
     : {}),
