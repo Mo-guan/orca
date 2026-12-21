@@ -3,6 +3,7 @@ import { Badge } from '../../ui/badge'
 import { translate } from '../../../i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { useOrcaProfileAuthStatusRefresh } from '@/components/orca-profiles/use-orca-profile-auth-status-refresh'
 import { cn } from '@/lib/class-names'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
@@ -104,9 +105,8 @@ export function MobilePairingConnectionOptions({
   })
 
   const openServerSettings = (): void => {
-    const state = useAppStore.getState()
-    state.openSettingsTarget({ pane: 'mobile', repoId: null })
-    state.openSettingsPage()
+    appStoreActions.openSettingsTarget({ pane: 'mobile', repoId: null })
+    appStoreActions.openSettingsPage()
   }
 
   const select = (next: ConnectionChoice): void => {
