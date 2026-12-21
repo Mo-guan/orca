@@ -1,0 +1,79 @@
+name: Personal installers
+on:
+  push:
+    branches: [feature/personal-relay]
+    paths:
+      - '.github/workflows/personal-installers.yml'
+      - 'config/electron-builder.personal.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  NODE_OPTIONS: --max-old-space-size=6144
+jobs:
+  windows:
+    if: github.repository == 'Mo-guan/orca'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - run: pnpm build:release
+      - run: pnpm run ensure:electron-runtime
+      - run: pnpm exec electron-builder --config config/electron-builder.personal.cjs --win nsis --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          ORCA_BUILD_COMMIT: ${{ github.sha }}
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: personal-windows
+          path: dist/Orca-Personal-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 3
+  android:
+    if: github.repository == 'Mo-guan/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      ORCA_PERSONAL: '1'
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: pnpm install --frozen-lockfile --prod=false
+      - run: pnpm exec expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=3 --build-cache
+        working-directory: mobile/android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: personal-android
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 3
