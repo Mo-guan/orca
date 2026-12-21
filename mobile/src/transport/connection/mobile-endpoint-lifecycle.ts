@@ -34,6 +34,8 @@ import {
 } from './host-direct-endpoint-follower'
 import { prepareMobileDeviceKeyAuthSession } from '../encryption/mobile-device-key-auth-session'
 import { showPassOf } from '../../account/computers/phone-pass'
+import { createRelayRecoveryLog } from '../../diagnostics/connection/mobile-relay-recovery-log'
+import { logRelayRoutingMissing } from '../../diagnostics/connection/mobile-relay-diagnostic-log'
 
 type EndpointLifecycle = {
   setForeground(foreground: boolean, fromBackground?: boolean): void
@@ -91,6 +93,7 @@ export function startMobileEndpointLifecycle(
     owner = createSupervisor(logical, initialHost, directEndpoints, initialHost.relay, onLog)
     void owner.start()
   } else {
+    logRelayRoutingMissing(createRelayRecoveryLog(Date.now, onLog))
     owner = new MobileRelayDirectUpgradeController(logical, initialHost, {
       upgrade: (client, host) =>
         upgradeDirectMobileRelay({
