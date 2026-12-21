@@ -14,6 +14,7 @@ export class UpdateFeed {
   private readonly selecting = new Set<ChosenBuildKind>()
   private updater: ElectronAutoUpdater | null = null
   private localBuild: LocalBuildFeed | null = null
+  private personalLocalBuild: LocalBuildFeed | null = null
   // Modifier checks include prereleases but still pin a manifest-probed tag, skipping cancelled RCs.
   private includesPrereleases = false
   private teamControlsPrereleases = false
@@ -29,6 +30,10 @@ export class UpdateFeed {
 
   get isRoutine(): boolean {
     return this.currentSource === 'release' && !this.pinned
+  }
+
+  get isPersonalLocalFeedActive(): boolean {
+    return this.personalLocalBuild !== null
   }
 
   get isSelectingBuild(): boolean {
@@ -71,6 +76,18 @@ export class UpdateFeed {
     this.currentSource = 'local'
   }
 
+  usePersonalLocalBuild(build: LocalBuildFeed): void {
+    this.personalLocalBuild = build
+  }
+
+  closePersonalLocalBuild(): void {
+    const build = this.personalLocalBuild
+    this.personalLocalBuild = null
+    if (build) {
+      void build.close()
+    }
+  }
+
   usePinnedBuild(source: FeedSource): void {
     this.closeLocalBuild()
     this.currentSource = source
@@ -87,6 +104,7 @@ export class UpdateFeed {
 
   restoreRelease(): void {
     this.closeLocalBuild()
+    this.closePersonalLocalBuild()
     this.currentSource = 'release'
     this.pinned = false
     if (this.updater) {

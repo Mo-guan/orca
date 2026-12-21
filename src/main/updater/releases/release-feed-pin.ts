@@ -11,6 +11,8 @@ import { holdForDaemonProtocol } from './updater-daemon-protocol-hold'
 import { resolveHostPinnedRemoteTarget } from './updater-pinned-remote-target'
 import { managesUpdates } from './updater-release-policy'
 import { getReleaseDownloadUrl } from './updater-release-readiness'
+import { isPersonalReleaseRepo } from './updater-release-repo'
+import { tryStartPersonalLocalFeed } from './personal-local-feed'
 
 /** Picks the release a check looks at and pins the feed to its tag. */
 export class ReleaseFeedPin {
@@ -36,6 +38,30 @@ export class ReleaseFeedPin {
     // Pin the concrete tag because latest/download can move between check and download; stable checks exclude prereleases.
     const currentVersion = app.getVersion()
     const team = settings.teamPolicy()
+    if (isPersonalReleaseRepo() && process.platform === 'win32' && variant === 'default') {
+      feed.closePersonalLocalBuild()
+      try {
+        const localFeed = await tryStartPersonalLocalFeed(currentVersion)
+        if (attemptId !== null && !check.attempts.isActive(attemptId)) {
+          await localFeed?.close()
+          return 'not-available'
+        }
+        if (localFeed) {
+          feed.usePersonalLocalBuild(localFeed)
+          check.clearFeedFallbacks()
+          check.recordDelayedUpdate(null)
+          feed.autoUpdater().disableDifferentialDownload = true
+          console.info(
+            `[updater] personal local feed pinned: current=${currentVersion} target=${localFeed.version} → ${localFeed.url}`
+          )
+          teamRules.pinApprovedFeed(localFeed.url, team, [])
+          return 'ready'
+        }
+      } catch (error) {
+        console.warn('[updater] ignoring invalid personal local feed:', error)
+      }
+      feed.autoUpdater().disableDifferentialDownload = false
+    }
     let resolved
     try {
       resolved = await resolveDefaultReleaseFeed({
