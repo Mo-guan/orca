@@ -9,6 +9,7 @@ import {
   type ReleaseAssetPolicySpec
 } from '../../remote-policies/release-asset-policy-live-update'
 import { getMainHttpClient } from '../../network/http-client'
+import { isPersonalReleaseRepo } from './updater-release-repo'
 
 const emergencyUpdatePolicySchema = lazyZodSchema(() =>
   z.object({
@@ -69,6 +70,10 @@ export function watchEmergencyUpdateFloor(onChanged: () => void): (governed: boo
     onFetched: apply
   })
   return (governed) => {
+    // Upstream emergency-update-policy.json targets stablyai/orca versions, not personal builds.
+    if (isPersonalReleaseRepo()) {
+      return
+    }
     if (governed === active) {
       return
     }
