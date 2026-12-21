@@ -6,6 +6,15 @@ on:
       - '.github/workflows/personal-installers.yml'
       - 'config/electron-builder.personal.cjs'
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish desktop installer assets to GitHub Release v<version>
+        type: boolean
+        default: false
+      release_notes:
+        description: Optional release notes for the desktop GitHub Release
+        type: string
+        default: ''
 permissions:
   contents: read
 env:
@@ -45,6 +54,47 @@ jobs:
             dist/stable.yml
           if-no-files-found: error
           retention-days: 3
+  publish-windows-release:
+    needs: windows
+    if: github.repository == 'Mo-guan/orca' && github.event_name == 'workflow_dispatch' && inputs.publish_release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: personal-windows
+          path: release-assets
+      - name: Verify and publish desktop GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_NOTES: ${{ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v${VERSION}"
+          EXE="release-assets/Orca-Personal-Setup-x64.exe"
+          BLOCKMAP="release-assets/Orca-Personal-Setup-x64.exe.blockmap"
+          MANIFEST="release-assets/stable.yml"
+          test -f "$EXE" && test -f "$BLOCKMAP" && test -f "$MANIFEST"
+          grep -qx "version: ${VERSION}" "$MANIFEST"
+          SHA512="$(node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sha512').update(fs.readFileSync(process.argv[1])).digest('base64'))" "$EXE")"
+          grep -qF "$SHA512" "$MANIFEST"
+          NOTES="${INPUT_NOTES:-Aligned with stablyai/orca ${TAG} (self-hosted relay & personal builds).}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$EXE" "$BLOCKMAP" "$MANIFEST" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false
+          else
+            gh release create "$TAG" "$EXE" "$BLOCKMAP" "$MANIFEST" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Orca Personal ${TAG}" \
+              --notes "$NOTES"
+          fi
   android:
     if: github.repository == 'Mo-guan/orca' && !contains(github.event.head_commit.message, '[windows only]')
     runs-on: ubuntu-latest
