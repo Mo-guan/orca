@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../../../store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { refreshPairedMobileDevices } from '../paired-mobile-devices'
 import {
   DEFAULT_CLOUD_SERVER,
@@ -34,7 +35,7 @@ export function useCustomRelayServer({
   connectionMode: MobilePairingConnectionMode
   onConnectionModeChange: (mode: MobilePairingConnectionMode) => void
 }) {
-  const authStatus = useAppStore((s) => s.orcaProfileAuthStatus)
+  const authStatus = useAppStoreKey('orcaProfileAuthStatus')
   const [state, setState] = useState<CloudServerSettingsState | null>(null)
   const [edited, setEdited] = useState<CustomRelayDraft | null>(null)
   const [pending, setPending] = useState<CustomCloudServerSettings | null>(null)
