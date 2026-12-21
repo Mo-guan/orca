@@ -13,7 +13,7 @@ env:
   NODE_OPTIONS: --max-old-space-size=6144
 jobs:
   windows:
-    if: github.repository == 'Mo-guan/orca'
+    if: github.repository == 'Mo-guan/orca' && !contains(github.event.head_commit.message, '[android only]')
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -43,7 +43,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   android:
-    if: github.repository == 'Mo-guan/orca'
+    if: github.repository == 'Mo-guan/orca' && !contains(github.event.head_commit.message, '[windows only]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -69,6 +69,9 @@ jobs:
           java-version: '17'
       - run: pnpm install --frozen-lockfile --prod=false
       - run: pnpm exec expo prebuild --platform android --no-install
+      - name: Use the installed Temurin toolchains in the React Native Gradle plugin
+        run: |
+          sed -i '/^plugins { id("org.gradle.toolchains.foojay-resolver-convention")/d' node_modules/.pnpm/@react-native+gradle-plugin@*/node_modules/@react-native/gradle-plugin/settings.gradle.kts
       - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=3 --build-cache
         working-directory: mobile/android
       - uses: actions/upload-artifact@v7
