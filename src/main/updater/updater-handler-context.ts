@@ -20,6 +20,7 @@ export type UpdaterHandlerContext = {
   isQuitAndInstallHandoffActive: () => boolean
   hasInstallableDownloadedVersion: () => boolean
   isLocalBuildCheck: () => boolean
+  isPersonalLocalFeedActive?: () => boolean
   isPinnedBuildCheck: () => boolean
   shouldHandleUpdaterErrorEvent: () => boolean
   clearUpdateAvailableEventPending: (attemptId: number | null) => void
@@ -103,6 +104,7 @@ export function createUpdaterHandlerContext(
     isQuitAndInstallHandoffActive: () => handoff.isInProgress,
     hasInstallableDownloadedVersion: () => available.isInstallable(),
     isLocalBuildCheck: () => feed.source === 'local',
+    isPersonalLocalFeedActive: () => feed.isPersonalLocalFeedActive,
     // Explicit pinned jumps may target versions older than the running build.
     isPinnedBuildCheck: () => feed.isPinnedBuild,
     shouldHandleUpdaterErrorEvent: () => results.ownsUpdaterError(),

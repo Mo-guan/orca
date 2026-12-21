@@ -41,6 +41,7 @@ export function registerAutoUpdaterHandlers({
   isQuitAndInstallHandoffActive,
   hasInstallableDownloadedVersion,
   isLocalBuildCheck,
+  isPersonalLocalFeedActive,
   isPinnedBuildCheck,
   shouldHandleUpdaterErrorEvent,
   clearUpdateAvailableEventPending,
@@ -87,6 +88,17 @@ export function registerAutoUpdaterHandlers({
     sendStatus
   })
 
+  const scheduleNextCheck = (retry: unknown, userInitiated: boolean): void => {
+    if (retry) {
+      scheduleAutomaticUpdateCheck(AUTO_UPDATE_RETRY_INTERVAL_MS)
+      return
+    }
+    recordCompletedUpdateCheck()
+    if (!userInitiated) {
+      scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
+    }
+  }
+
   autoUpdater.on('checking-for-update', () => {
     if (!markUpdateCheckEventAttempt()) {
       return
@@ -127,15 +139,7 @@ export function registerAutoUpdaterHandlers({
       (compareVersions(info.version, app.getVersion()) <= 0 || daemonProtocolError)
     ) {
       clearAvailableUpdateContext()
-      if (missingManifestFallback || publishingWindowLastGoodCheck) {
-        // A missing primary manifest is transient; retain the short retry cadence.
-        scheduleAutomaticUpdateCheck(AUTO_UPDATE_RETRY_INTERVAL_MS)
-      } else {
-        recordCompletedUpdateCheck()
-        if (!wasUserInitiated) {
-          scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
-        }
-      }
+      scheduleNextCheck(missingManifestFallback || publishingWindowLastGoodCheck, wasUserInitiated)
       sendStatus(
         getRetainedLinuxPackageManualInstallStatus() ?? {
           state: 'not-available',
@@ -170,19 +174,17 @@ export function registerAutoUpdaterHandlers({
         }
 
         // A concurrent error during the fetch must not leave stale available state.
+        const releaseUrlPatch = isPersonalLocalFeedActive?.()
+          ? {}
+          : releaseRepo.getPersonalReleaseUrlPatch(info.version)
         offerAvailableVersion(info.version)
-        setAvailableReleaseUrl(releaseRepo.getPersonalReleaseUrlForVersion(info.version))
+        setAvailableReleaseUrl(releaseUrlPatch.releaseUrl ?? null)
         // Dev jumps must not suppress real background checks by persisting lastUpdateCheckAt.
         if (isRoutineRelease) {
-          if (missingManifestFallback || publishingWindowLastGoodCheck) {
-            // Keep probing until the newest release finishes publishing.
-            scheduleAutomaticUpdateCheck(AUTO_UPDATE_RETRY_INTERVAL_MS)
-          } else {
-            recordCompletedUpdateCheck()
-            if (!wasUserInitiated) {
-              scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
-            }
-          }
+          scheduleNextCheck(
+            missingManifestFallback || publishingWindowLastGoodCheck,
+            wasUserInitiated
+          )
         }
 
         publishUpdateOffer(
@@ -190,7 +192,7 @@ export function registerAutoUpdaterHandlers({
             state: 'available',
             version: info.version,
             changelog,
-            ...releaseRepo.getPersonalReleaseUrlPatch(info.version),
+            ...releaseUrlPatch,
             // Tell clients this host cannot self-update before offering a download.
             ...(externallyManaged ? { externallyManaged: true } : {})
           },
@@ -222,15 +224,7 @@ export function registerAutoUpdaterHandlers({
     clearUserInitiatedCheck()
     clearAvailableUpdateContext()
     if (!localBuildCheck && !pinnedBuildCheck) {
-      if (missingManifestFallback || publishingWindowLastGoodCheck) {
-        // Transient publishing-window results must not defer checks for a full day.
-        scheduleAutomaticUpdateCheck(AUTO_UPDATE_RETRY_INTERVAL_MS)
-      } else {
-        recordCompletedUpdateCheck()
-        if (!wasUserInitiated) {
-          scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
-        }
-      }
+      scheduleNextCheck(missingManifestFallback || publishingWindowLastGoodCheck, wasUserInitiated)
     }
     const unsupportedSystemUpdate = getUnsupportedSystemUpdate(info, app.getVersion())
     // Preserve manual-install recovery when a recheck finds no newer release.

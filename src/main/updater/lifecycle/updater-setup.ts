@@ -43,10 +43,7 @@ import type {
   UpdateInstallTrigger
 } from './updater-state'
 import { resolveWindowsUpdateInstallDirectory } from './windows-update-install-directory'
-import {
-  getActiveLatestDownloadFeedUrl,
-  syncActiveReleaseRepoFromAppName
-} from '../releases/updater-release-repo'
+import * as personalUpdater from '../releases/personal-updater-setup'
 
 export type UpdaterSetupOptions = UpdateNudgeStore &
   UpdaterSettingsSource & {
@@ -60,6 +57,7 @@ export type UpdaterSetupOptions = UpdateNudgeStore &
 /** The app updater: connects its parts to the app and electron-updater, and answers the app's calls. */
 export class UpdaterSetup {
   private isInitialized = false
+  private personalLocalFeedWatcher: { close: () => void } | null = null
   private readonly updater = createUpdaterCollaborators()
   private readonly remote = new RemoteServerUpdates({
     ...this.updater,
@@ -205,7 +203,7 @@ export class UpdaterSetup {
       requiredRestart,
       preparation
     } = this.updater
-    syncActiveReleaseRepoFromAppName(app.getName?.())
+    const releaseFeedOptions = personalUpdater.syncReleaseFeedOptions()
     // Keep direct-window callers compatible; desktop composition supplies the lifecycle getter.
     status.connectWindow(
       opts?.getMainWindow ?? (mainWindow ? () => mainWindow : status.getMainWindow)
@@ -263,9 +261,7 @@ export class UpdaterSetup {
     }
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
-    if (feed.source === 'release') {
-      feed.pointAt(getActiveLatestDownloadFeedUrl())
-    }
+    personalUpdater.applyReleaseFeed(autoUpdater, feed.source, releaseFeedOptions)
     if (this.isInitialized) {
       return
     }
@@ -300,5 +296,10 @@ export class UpdaterSetup {
         previousPolicy?.forceUpdates || requiredMinimumVersion(previousPolicy, app.getVersion())
       )
     })
+    this.personalLocalFeedWatcher = personalUpdater.restartMonitor(
+      this.personalLocalFeedWatcher,
+      () => settings.areBackgroundChecksEnabled(),
+      () => this.updater.checks.runInBackground()
+    )
   }
 }
