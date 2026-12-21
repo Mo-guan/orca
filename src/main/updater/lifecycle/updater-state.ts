@@ -109,6 +109,8 @@ export abstract class UpdaterState {
   protected autoUpdater: ElectronAutoUpdater | null = null
   protected activeUpdateSource: 'release' | UpdateSource = 'release'
   protected activeLocalBuildFeed: LocalBuildFeed | null = null
+  protected activePersonalLocalFeed: LocalBuildFeed | null = null
+  protected personalLocalFeedWatcher: { close: () => void } | null = null
   protected localBuildSelectionInProgress = false
   // Dev-channel/tag jumps permit intentional downgrade from the real release feed.
   protected pinnedBuildSelectionInProgress = false
