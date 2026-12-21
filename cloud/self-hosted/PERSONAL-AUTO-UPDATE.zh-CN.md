@@ -42,10 +42,11 @@
      - 运行 `src/main/updater/releases/personal-local-feed.test.ts` 与 `src/main/orca-profiles/orca-account-cloud-server-switch.test.ts`
    - 若验证失败，修复根本原因后再重跑；若同一问题修复两次仍失败，立即停止并详细汇报现场，绝不跳过验证或发布损坏的构建。
 
-3. 构建策略（优先 GitHub Actions）：
+3. 构建与桌面端发版策略（优先 GitHub Actions 内网直传）：
    - 先推送验证通过的分支到 `origin`（注意不要强制覆盖用户未检查的远程改动；如推送到 `feature/personal-relay`，确保先保留旧分支备份），然后运行：
-     `gh workflow run personal-installers.yml --repo Mo-guan/orca --ref <目标分支>`
-   - 用 `gh run list` / `gh run watch` 等待构建完成，再通过 `gh run download <run-id> --repo Mo-guan/orca --name personal-windows --dir <temp-dir>` 下载 `Orca-Personal-Setup-x64.exe`（以及如需要可一并下载 `personal-android` APK，并使用本地 `AppData\Local\OrcaPersonalBuild\android.p12` 签名校验）。
+     `gh workflow run personal-installers.yml --repo Mo-guan/orca --ref <目标分支> -f publish_release=true -f release_notes="Aligned with stablyai/orca <latestTag> (self-hosted relay & personal builds)."`
+   - 用 `gh run list` / `gh run watch` 等待构建与 `publish-windows-release` 任务完成（桌面端 200 MB 安装包会由 GitHub Actions 在机房内网校验 SHA-512 并直接发布到 `v<latestVersion>` 正式 Release，无需再从本机上传）。
+   - 通过 `gh run download <run-id> --repo Mo-guan/orca --name personal-windows --dir <temp-dir>` 下载 `Orca-Personal-Setup-x64.exe` 用于本机更新提示（以及按需下载 `personal-android` APK，使用本地 `AppData\Local\OrcaPersonalBuild\android.p12` 签名校验）。
    - 仅当 GitHub Actions 不可用、额度受限或发生与代码无关的 runner 故障时，才回退到本地构建（Windows: `pnpm run build:release` + `pnpm run ensure:electron-runtime` + `electron-builder --config config/electron-builder.personal.cjs --win nsis --x64 --publish never`）。
 
 4. 发布到本机更新目录以弹出官方样式更新提示：
@@ -53,12 +54,10 @@
      `node config/scripts/personal/publish-local-update.mjs --installer <exe路径> --version <latestVersion> --upstream-tag <latestTag>`
    - 确认输出 `ok: true` 且 `%LOCALAPPDATA%\OrcaPersonalBuild\feed\personal-build.json` 已更新。
 
-5. 自动发布 GitHub Release（供其他使用 `Mo-guan/orca` 的设备自动更新）：
-   - 桌面端 Release（**不要**加 `--prerelease`，避免影响 `releases/latest`）：
-     - 标签：`v<latestVersion>`
-     - 必需附件：`Orca-Personal-Setup-x64.exe`、`Orca-Personal-Setup-x64.exe.blockmap`、`stable.yml`（先检查 `gh release view v<latestVersion> --repo Mo-guan/orca`；不存在则 `gh release create`，已存在则用 `gh release upload --clobber`）。
-     - 示例：
-       `gh release create "v<latestVersion>" "<winDir>\Orca-Personal-Setup-x64.exe" "<winDir>\Orca-Personal-Setup-x64.exe.blockmap" "<winDir>\stable.yml" --repo Mo-guan/orca --target <commit-sha> --title "Orca Personal v<latestVersion>" --notes "Aligned with stablyai/orca <latestTag> (self-hosted relay & personal builds)."`
+5. 确认桌面端 Release 并发布手机端 Release（供其他使用 `Mo-guan/orca` 的设备自动更新）：
+   - 桌面端 Release（`v<latestVersion>`，**不要**加 `--prerelease`）：
+     - 若第 3 步已通过 Actions 的 `publish_release=true` 完成发布，只需用 `gh release view v<latestVersion> --repo Mo-guan/orca` 确认 3 个附件（`Orca-Personal-Setup-x64.exe`、`Orca-Personal-Setup-x64.exe.blockmap`、`stable.yml`）齐全且非草稿即可。
+     - 仅在回退为本地构建时，才由本机上传（使用完整 40 位 `--target` SHA；已存在则用 `gh release upload --clobber`）。
    - 手机端 Release（**必须**加 `--prerelease`，避免覆盖桌面端 `releases/latest`；手机端只按 `android-v*` 标签查找含 `.apk` 附件的非草稿 Release）：
      - 读取 `mobile/app.json` 中的 `expo.version`（记为 `<mobileVersion>`），标签为 `android-v<mobileVersion>`。
      - 若从 GitHub Actions 下载了 `personal-android` 未签名/调试签名 APK，先用本机 `AppData\Local\OrcaPersonalBuild\android.p12`（别名 `orca-personal`，密码通过 DPAPI 读取且**绝不打印**）执行 `zipalign` 与 `apksigner sign --v2-signing-enabled true --v3-signing-enabled true`，并通过 `apksigner verify` 校验后命名为 `Orca-Personal-arm64.apk`。
