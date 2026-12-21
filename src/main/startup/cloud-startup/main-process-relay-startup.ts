@@ -6,6 +6,7 @@ import { openRelayHistory } from '../../observability/relay-history'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { installRelayHost } from '../../runtime/mobile-cloud-relay/relay-host-install'
+import { startPersonalDesktopCompanionSupervisor } from './personal-desktop-companion-supervisor'
 import { publishDesktopRelayStatus } from './main-process-relay-status'
 import { mainProcessState as state } from '../main-process-state'
 import { isMainProcessCloudFenced } from './cloud-lifecycle'
@@ -15,6 +16,7 @@ import { isMainProcessCloudFenced } from './cloud-lifecycle'
  * reach it without a direct path. Register before proxy readiness; the install waits for it.
  */
 export function startMainProcessRelayService(runtimeRpc: OrcaRuntimeRpcServer): void {
+  startPersonalDesktopCompanionSupervisor()
   if (isMainProcessCloudFenced()) {
     return
   }
