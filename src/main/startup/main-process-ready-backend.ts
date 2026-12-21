@@ -114,7 +114,9 @@ export async function initializeBackendOwnedMainProcessReady(
     app.setAppUserModelId(getWindowsNotificationAppUserModelId())
   }
   scheduleWindowsToastActivatorRegistration()
-  app.setName(identity.appName)
+  if (app.getName?.() !== 'Orca Personal') {
+    app.setName(identity.appName)
+  }
   if (process.platform === 'darwin') {
     app.dock?.setBadge('')
   }
