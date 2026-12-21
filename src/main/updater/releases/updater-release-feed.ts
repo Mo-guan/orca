@@ -7,6 +7,8 @@ import type { CheckFailureSource } from '../lifecycle/updater-state'
 import type { UpdateCheckVariant } from '../lifecycle/updater-types'
 import { UpdaterInstallExecution } from '../lifecycle/updater-install-execution'
 import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
+import { isPersonalReleaseRepo } from './updater-release-repo'
+import { tryStartPersonalLocalFeed } from './personal-local-feed'
 
 export abstract class UpdaterReleaseFeed extends UpdaterInstallExecution {
   protected clearPrereleaseFallbackContextIfSettled(): void {
@@ -116,6 +118,31 @@ export abstract class UpdaterReleaseFeed extends UpdaterInstallExecution {
     // Pin the concrete tag because latest/download can move between check and download; stable checks exclude prereleases.
     const currentVersion = app.getVersion()
     const team = this.getTeamUpdatePolicy?.()
+    if (isPersonalReleaseRepo() && process.platform === 'win32' && variant === 'default') {
+      this.closePersonalLocalFeed()
+      try {
+        const localFeed = await tryStartPersonalLocalFeed(currentVersion)
+        if (attemptId !== null && !this.isActiveUpdateCheckAttempt(attemptId)) {
+          await localFeed?.close()
+          return 'not-available'
+        }
+        if (localFeed) {
+          this.activePersonalLocalFeed = localFeed
+          this.clearPrereleaseFallbackContext()
+          this.clearPublishingWindowLastGoodCheck()
+          this.delayedUpdate = null
+          this.getAutoUpdater().disableDifferentialDownload = true
+          console.info(
+            `[updater] personal local feed pinned: current=${currentVersion} target=${localFeed.version} → ${localFeed.url}`
+          )
+          this.pinTeamApprovedReleaseFeed(localFeed.url, team, [])
+          return 'ready'
+        }
+      } catch (error) {
+        console.warn('[updater] ignoring invalid personal local feed:', error)
+      }
+      this.getAutoUpdater().disableDifferentialDownload = false
+    }
     let resolved
     try {
       resolved = await resolveDefaultReleaseFeed({
