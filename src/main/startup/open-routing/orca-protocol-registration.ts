@@ -6,13 +6,14 @@ import type { App } from 'electron'
  * so dev, test and serve runs never take over the machine's handler.
  */
 export function registerOrcaProtocolClient(
-  app: Pick<App, 'isPackaged' | 'isDefaultProtocolClient' | 'setAsDefaultProtocolClient'>,
+  app: Pick<App, 'isPackaged' | 'isDefaultProtocolClient' | 'setAsDefaultProtocolClient'> &
+    Partial<Pick<App, 'getName'>>,
   options: { platform: NodeJS.Platform; desktopLaunch: boolean }
 ): boolean {
   if (options.platform !== 'win32' || !app.isPackaged || !options.desktopLaunch) {
     return false
   }
-  if (app.isDefaultProtocolClient('orca')) {
+  if (app.getName?.() === 'Orca Personal' || app.isDefaultProtocolClient('orca')) {
     return false
   }
   try {

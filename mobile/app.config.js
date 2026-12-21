@@ -5,6 +5,13 @@ const APS_ENVIRONMENT =
 
 module.exports = ({ config }) => ({
   ...config,
+  ...(process.env.ORCA_PERSONAL === '1'
+    ? {
+        name: 'Orca Personal',
+        scheme: 'orca-personal',
+        android: { ...config.android, package: 'dev.moguan.orca', googleServicesFile: undefined }
+      }
+    : {}),
   // `expo run` installs a dev-client build cached for the current native fingerprint instead of
   // rebuilding; scripts/native-client.mjs populates the cache.
   buildCacheProvider: { plugin: './scripts/native-build-cache.cjs' },
