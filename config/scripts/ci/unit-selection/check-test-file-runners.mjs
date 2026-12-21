@@ -71,6 +71,12 @@ const NON_UNIT_TEST_RUNNERS = [
       "'src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'"
     ]
   },
+  {
+    name: 'personal relay desktops',
+    include: ['cloud/apps/relay/desktop/smoke.mjs'],
+    sources: ['cloud/apps/relay/package.json'],
+    mirrors: ['node --test desktop/smoke.mjs']
+  },
   ...['push', 'relay'].map((app) => ({
     name: `cloud ${app}`,
     include: [`cloud/apps/${app}/src/**/*.test.ts`],
