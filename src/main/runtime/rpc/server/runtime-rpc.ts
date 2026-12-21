@@ -22,6 +22,7 @@ import type { MobileDesktopRelayHosts } from '../../mobile-desktop-relay/mobile-
 import type { PushUnregisterOutbox } from '../../push/push-unregister-outbox'
 import type { MobileSocketWiring } from '../mobile/mobile-socket-wiring'
 import type { BotShareDeviceStore } from './pairing/bot-share-device-store'
+import { scopeCloudRelayPairings } from './pairing/cloud-relay-pairing-scope'
 import type { AccountPhone, DeviceOrcaAccount, PairedDeviceTypist } from './pairing/device-entry'
 import type { DeviceRegistry } from './pairing/device-registry'
 import type { DirectPairingOffers } from './pairing/direct-pairing-offers'
@@ -210,6 +211,19 @@ export class OrcaRuntimeRpcServer implements BotShareDevices {
 
   discardPendingMobilePairingDevice(deviceId: string): void {
     this.parts.mobileOffers.discardPending(deviceId)
+  }
+
+  async revokeCloudRelayPairings(director: string | null): Promise<void> {
+    await this.parts.mobileOffers.cancelAndDrain()
+    const phones = scopeCloudRelayPairings(
+      this.parts.identity.deviceRegistry,
+      this.parts.credentials.relayRevokes,
+      director
+    )
+    if (!this.parts.removeDevices(phones)) {
+      throw new Error('relay_pairing_cleanup_failed')
+    }
+    this.parts.serverRelay.relay?.phonesChanged()
   }
 
   revokeMobileDevice(deviceId: string): Promise<{ revoked: boolean } & RemovedPhoneSignOut> {
