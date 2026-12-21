@@ -27,6 +27,17 @@
   <img src="docs/assets/readme-hero.jpg" alt="Orca desktop app with bots, an agent chat, a diff and its changed files, and the Orca mobile app in front showing the same fix in a bot chat" width="960" />
 </p>
 
+## About This Fork (Orca Personal)
+
+This repository (`Mo-guan/orca`) is a personal fork of [stablyai/orca](https://github.com/stablyai/orca) (MIT License), currently aligned to `v1.4.316`. It adds:
+
+- **Self-hosted Relay (mobile & optional two-desktop relay):** ports [stablyai/orca#46239](https://github.com/stablyai/orca/pull/46239) so desktop and mobile apps can connect through your own HTTPS Relay and `relay-auth` service, plus an opt-in paired desktop WebSocket broker/companion (auto-supervised by `Orca Personal` when `~/orca-desktop.env` is present).
+- **Isolated personal packaging & update feed:** builds as `Orca Personal` (`dev.moguan.orca.personal` on desktop, `dev.moguan.orca` on Android), checks `Mo-guan/orca` instead of upstream releases, and supports verified local Windows installers via `%LOCALAPPDATA%\OrcaPersonalBuild\feed\` using the native update prompt.
+
+Docs: [Self-hosted relay (EN)](cloud/self-hosted/README.md) · [双电脑与手机自建 Relay (中文)](cloud/self-hosted/PERSONAL.zh-CN.md) · [Agent 自动同步与本地更新 (中文)](cloud/self-hosted/PERSONAL-AUTO-UPDATE.zh-CN.md)
+
+> Deploy your own relay server before using custom relay settings — never share your admin secret or desktop keys.
+
 ## Features
 
 <table>
