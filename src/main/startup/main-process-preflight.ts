@@ -47,6 +47,7 @@ import {
   createServeDesktopActivationGate,
   type DesktopActivationRequest
 } from './serve-launch/serve-desktop-activation'
+import { syncActiveReleaseRepoFromAppName } from '../updater/releases/updater-release-repo'
 import {
   shouldBypassSingleInstanceLock,
   shouldSkipSingleInstanceLock,
@@ -198,6 +199,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   configureOrcaUserDataPathEnv()
   // #16761: install the lazy environment accessor immediately after userData selection or early resolves can throw/memoize the wrong profile.
   setAppEnvironment(new ElectronAppEnvironment())
+  syncActiveReleaseRepoFromAppName(app.getName?.())
   // Capture after overrides, before ready-time app naming can change userData on case-sensitive filesystems.
   initDataPath()
   startEventLoopDelayProbe('main', getCanonicalUserDataPath(), process.env, readMainPowerContext)

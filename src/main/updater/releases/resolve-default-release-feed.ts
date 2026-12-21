@@ -9,6 +9,7 @@ import { fetchNewerReleaseTagsWithReadiness } from './updater-prerelease-feed'
 import { toDelayedUpdate } from './updater-release-delay'
 import { releaseSelectionPolicy, type TeamUpdatePolicy } from './updater-release-policy'
 import { getReleaseDownloadUrl } from './updater-release-readiness'
+import { isPersonalReleaseRepo } from './updater-release-repo'
 
 export type ResolveDefaultReleaseFeedParams = {
   currentVersion: string
@@ -181,6 +182,9 @@ export async function resolveDefaultReleaseFeed(
     return { kind: 'not-available', delayedUpdate }
   }
   if (!stableTag) {
+    if (isPersonalReleaseRepo() && releaseTagsResult.state === 'no-newer') {
+      return { kind: 'not-available', delayedUpdate }
+    }
     throw new ReleaseFeedPreflightError(
       'manifest-unavailable',
       'default',

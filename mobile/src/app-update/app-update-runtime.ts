@@ -14,6 +14,7 @@ import type { AppUpdateSource } from './app-update-source'
 import {
   ANDROID_RELEASE_TAG_PREFIX,
   createGithubReleaseUpdateSource,
+  PERSONAL_RELEASE_REPO,
   RETIRED_ANDROID_RELEASE_TAG_PREFIX
 } from './github-release-update-source'
 
@@ -29,6 +30,11 @@ export const installedAppVersionLabel = ((): string => {
   return build ? `${version} (${String(build)})` : version
 })()
 
+/** Personal builds track Mo-guan/orca instead of upstream GitHub/App Store releases. */
+export const isPersonalMobileApp =
+  Constants.expoConfig?.extra?.personal === true ||
+  (Platform.OS === 'android' && Constants.expoConfig?.android?.package === 'dev.moguan.orca')
+
 /** The GitHub APK's package. Orca moved to Google Play as dev.orca.app, so this app gets no more updates. */
 export const isRetiredGithubAndroidApp =
   Platform.OS === 'android' && Constants.expoConfig?.android?.package === 'com.stably.orca.mobile'
@@ -43,13 +49,20 @@ function resolveAppUpdateSource(): AppUpdateSource | null {
     if (isGooglePlayInstall) {
       return null
     }
+    if (isPersonalMobileApp) {
+      return createGithubReleaseUpdateSource(
+        (input, init) => fetch(input, init),
+        ANDROID_RELEASE_TAG_PREFIX,
+        PERSONAL_RELEASE_REPO
+      )
+    }
     return createGithubReleaseUpdateSource(
       (input, init) => fetch(input, init),
       isRetiredGithubAndroidApp ? RETIRED_ANDROID_RELEASE_TAG_PREFIX : ANDROID_RELEASE_TAG_PREFIX
     )
   }
   if (Platform.OS === 'ios') {
-    return appStoreUpdateSource
+    return isPersonalMobileApp ? null : appStoreUpdateSource
   }
   return null
 }
