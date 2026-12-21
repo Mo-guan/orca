@@ -6,6 +6,7 @@ import {
   leaveThreadCloudFeature
 } from '../../shared/connector-cloud-features'
 import { installConnectorStopCoverage } from '../native-chat/agent-session-journal/connector-replies/journal-connector-stop-coverage'
+import { connectorCloudAccountCredentials } from './connector-cloud-account'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { runtimeConversationHost } from '../external-conversations/external-conversation-runtime-host'
 import { takesSharePhones } from './connector-share-phones'
@@ -17,7 +18,6 @@ import { resolveConnectorOrigin } from './connector-origin'
 import type { ConnectorGitHubInstallations } from './connector-github-installations'
 import type { ConnectorRuntimeKind } from './connector-machine'
 import { connectorBots, displayText, type ConnectorPlacesStore } from './connector-places'
-import { connectorAccount, desktopConnectorCredentials } from './connector-token-mint'
 import * as shares from '../bots/bot-team-share-deliveries'
 import { connectorTriggers, runTriggerDelivery } from './connector-triggers'
 import { hostNeedsConnector } from './connector-connection-need'
@@ -166,8 +166,7 @@ export function createConnectorCloud({
     userDataPath,
     origin: resolveConnectorOrigin(process.env, environment.isPackaged()),
     isFenced,
-    account: () => connectorAccount(userDataPath),
-    ...desktopConnectorCredentials(auth.config, userDataPath),
+    ...connectorCloudAccountCredentials(userDataPath),
     onStatusChanged: () => runtime.notifyConnectorStatusChanged(),
     onAccountSwitched: () => {
       cancelConnectorConnectsForAccountChange()
