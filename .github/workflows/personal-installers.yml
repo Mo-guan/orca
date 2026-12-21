@@ -39,7 +39,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: personal-windows
-          path: dist/Orca-Personal-Setup-x64.exe
+          path: |
+            dist/Orca-Personal-Setup-x64.exe
+            dist/Orca-Personal-Setup-x64.exe.blockmap
+            dist/stable.yml
           if-no-files-found: error
           retention-days: 3
   android:

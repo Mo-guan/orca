@@ -3,7 +3,8 @@ import { compareAppVersions } from '../../../src/shared/app-lifecycle/identity/a
 import type { AppUpdateCheckResult, AppUpdateSource } from './app-update-source'
 import { isNewerReleaseVersion } from './app-update-source'
 
-const REPO_API = 'https://api.github.com/repos/stablyai/orca'
+export const DEFAULT_RELEASE_REPO = 'stablyai/orca'
+export const PERSONAL_RELEASE_REPO = 'Mo-guan/orca'
 // Use tag refs: newest-first release/Atom windows can fill with desktop releases and hide mobile updates; Android releases all carry prerelease flag.
 /** dev.orca.app releases: Google's Play-signed universal APK. */
 export const ANDROID_RELEASE_TAG_PREFIX = 'android-v'
@@ -51,9 +52,11 @@ export async function findNewestInstallableRelease(
   fetchImpl: Fetch,
   tagPrefix: string,
   signal: AbortSignal,
-  isCandidate: (version: string) => boolean = () => true
+  isCandidate: (version: string) => boolean = () => true,
+  repo: string = DEFAULT_RELEASE_REPO
 ): Promise<InstallableRelease | null> {
-  const refsReply = await fetchImpl(`${REPO_API}/git/matching-refs/tags/${tagPrefix}`, { signal })
+  const repoApi = `https://api.github.com/repos/${repo}`
+  const refsReply = await fetchImpl(`${repoApi}/git/matching-refs/tags/${tagPrefix}`, { signal })
   if (!refsReply.ok) {
     throw new Error(`tag refs HTTP ${refsReply.status}`)
   }
@@ -63,7 +66,7 @@ export async function findNewestInstallableRelease(
     .slice(0, MAX_RELEASE_PROBES)
   for (const version of candidates) {
     const releaseReply = await fetchImpl(
-      `${REPO_API}/releases/tags/${encodeURIComponent(`${tagPrefix}${version}`)}`,
+      `${repoApi}/releases/tags/${encodeURIComponent(`${tagPrefix}${version}`)}`,
       { signal }
     )
     if (releaseReply.status === 404) {
@@ -82,12 +85,17 @@ export async function findNewestInstallableRelease(
 
 export function createGithubReleaseUpdateSource(
   fetchImpl: Fetch,
-  tagPrefix: string
+  tagPrefix: string,
+  repo: string = DEFAULT_RELEASE_REPO
 ): AppUpdateSource {
   return {
     async check(installedVersion, signal): Promise<AppUpdateCheckResult> {
-      const release = await findNewestInstallableRelease(fetchImpl, tagPrefix, signal, (version) =>
-        isNewerReleaseVersion(version, installedVersion)
+      const release = await findNewestInstallableRelease(
+        fetchImpl,
+        tagPrefix,
+        signal,
+        (version) => isNewerReleaseVersion(version, installedVersion),
+        repo
       )
       return release
         ? { kind: 'available', version: release.version, url: release.pageUrl }

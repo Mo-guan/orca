@@ -23,6 +23,7 @@ import {
   AUTO_UPDATE_CHECK_INTERVAL_MS,
   AUTO_UPDATE_RETRY_INTERVAL_MS
 } from './lifecycle/updater-state'
+import * as releaseRepo from './releases/updater-release-repo'
 
 export function registerAutoUpdaterHandlers({
   autoUpdater,
@@ -69,6 +70,7 @@ export function registerAutoUpdaterHandlers({
   shouldSuppressMissingManifestPrereleaseFallbackEvent,
   suppressMissingManifestPrereleaseFallbackPromiseFailure,
   offerAvailableVersion,
+  setAvailableReleaseUrl,
   clearUserInitiatedCheck
 }: UpdaterHandlerContext): void {
   registerMacUpdaterEvents({
@@ -169,6 +171,7 @@ export function registerAutoUpdaterHandlers({
 
         // A concurrent error during the fetch must not leave stale available state.
         offerAvailableVersion(info.version)
+        setAvailableReleaseUrl(releaseRepo.getPersonalReleaseUrlForVersion(info.version))
         // Dev jumps must not suppress real background checks by persisting lastUpdateCheckAt.
         if (isRoutineRelease) {
           if (missingManifestFallback || publishingWindowLastGoodCheck) {
@@ -187,6 +190,7 @@ export function registerAutoUpdaterHandlers({
             state: 'available',
             version: info.version,
             changelog,
+            ...releaseRepo.getPersonalReleaseUrlPatch(info.version),
             // Tell clients this host cannot self-update before offering a download.
             ...(externallyManaged ? { externallyManaged: true } : {})
           },

@@ -13,6 +13,7 @@ import {
   getReleaseDownloadUrl,
   type PlatformManifestStatus
 } from './updater-release-readiness'
+import { isPersonalReleaseRepo } from './updater-release-repo'
 
 export type ResolveDefaultReleaseFeedParams = {
   currentVersion: string
@@ -287,6 +288,9 @@ export async function resolveDefaultReleaseFeed(
     return { kind: 'not-available', delayedUpdate }
   }
   if (!stableTag) {
+    if (isPersonalReleaseRepo() && releaseTagsResult.state === 'no-newer') {
+      return { kind: 'not-available', delayedUpdate }
+    }
     throw new ReleaseFeedPreflightError(
       'manifest-unavailable',
       'default',

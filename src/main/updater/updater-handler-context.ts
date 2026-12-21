@@ -61,6 +61,7 @@ export type UpdaterHandlerContext = {
   shouldSuppressMissingManifestPrereleaseFallbackEvent: (message: string, error: unknown) => boolean
   suppressMissingManifestPrereleaseFallbackPromiseFailure: (message: string) => void
   offerAvailableVersion: (version: string) => void
+  setAvailableReleaseUrl: (url: string | null) => void
   clearUserInitiatedCheck: () => void
 }
 
@@ -142,6 +143,7 @@ export function createUpdaterHandlerContext(
     suppressMissingManifestPrereleaseFallbackPromiseFailure: (message) =>
       prereleaseFallback.suppressPromiseFailure(message),
     offerAvailableVersion: (version) => available.offer(version),
+    setAvailableReleaseUrl: (url) => available.setReleaseUrl(url),
     clearUserInitiatedCheck: () => check.releaseFromUser()
   }
 }

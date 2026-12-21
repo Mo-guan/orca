@@ -43,6 +43,10 @@ import type {
   UpdateInstallTrigger
 } from './updater-state'
 import { resolveWindowsUpdateInstallDirectory } from './windows-update-install-directory'
+import {
+  getActiveLatestDownloadFeedUrl,
+  syncActiveReleaseRepoFromAppName
+} from '../releases/updater-release-repo'
 
 export type UpdaterSetupOptions = UpdateNudgeStore &
   UpdaterSettingsSource & {
@@ -201,6 +205,7 @@ export class UpdaterSetup {
       requiredRestart,
       preparation
     } = this.updater
+    syncActiveReleaseRepoFromAppName(app.getName?.())
     // Keep direct-window callers compatible; desktop composition supplies the lifecycle getter.
     status.connectWindow(
       opts?.getMainWindow ?? (mainWindow ? () => mainWindow : status.getMainWindow)
@@ -259,7 +264,7 @@ export class UpdaterSetup {
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
     if (feed.source === 'release') {
-      feed.pointAt('https://github.com/stablyai/orca/releases/latest/download')
+      feed.pointAt(getActiveLatestDownloadFeedUrl())
     }
     if (this.isInitialized) {
       return

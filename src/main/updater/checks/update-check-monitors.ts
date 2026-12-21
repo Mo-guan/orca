@@ -9,6 +9,7 @@ import {
   TEAM_POLICY_CHECK_RETRY_MS
 } from '../lifecycle/updater-state'
 import { fetchNudge, shouldApplyNudge } from '../nudges/nudge-campaign'
+import { isPersonalReleaseRepo } from '../releases/updater-release-repo'
 import type { UpdateNudgeCampaign } from '../nudges/update-nudge-campaign'
 import { isTeamUpdatesDisabled, type TeamUpdatePolicy } from '../releases/updater-release-policy'
 import type { UpdateCheckResults } from './update-check-results'
@@ -38,7 +39,7 @@ export class UpdateCheckMonitors {
 
   private async checkForNudge(): Promise<void> {
     const { settings, status, checks, nudges } = this.updater
-    if (!app.isPackaged) {
+    if (!app.isPackaged || isPersonalReleaseRepo()) {
       return
     }
     if (this.nudgeCheckInFlight) {

@@ -49,7 +49,7 @@ export class AvailableUpdate {
     this.missingArtifactVersion = null
   }
 
-  setReleaseUrl(url: string): void {
+  setReleaseUrl(url: string | null): void {
     this.offeredReleaseUrl = url
   }
 
