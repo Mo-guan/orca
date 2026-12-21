@@ -18,6 +18,7 @@ export type UpdaterHandlerContext = {
   isQuitAndInstallHandoffActive: () => boolean
   hasInstallableDownloadedVersion: () => boolean
   isLocalBuildCheck: () => boolean
+  isPersonalLocalFeedActive?: () => boolean
   isPinnedBuildCheck: () => boolean
   shouldHandleUpdaterErrorEvent: () => boolean
   clearUpdateAvailableEventPending: (attemptId: number | null) => void
