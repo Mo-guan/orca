@@ -3,5 +3,7 @@ import { getDevInstanceIdentity } from '../startup/profile-startup/dev-instance-
 
 // Unpackaged runs have no Start menu shortcut registering the base id, so toasts use the exe path.
 export function getWindowsNotificationAppUserModelId(): string {
-  return app.isPackaged ? getDevInstanceIdentity(false).appUserModelId : process.execPath
+  return app.isPackaged
+    ? getDevInstanceIdentity(false, process.env, app.getName?.()).appUserModelId
+    : process.execPath
 }
