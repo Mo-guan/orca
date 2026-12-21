@@ -29,6 +29,7 @@ import { keptSharedHostRegistry } from '../shared-with-me/shared-bot-host-key'
 import { ConnectorBotPurposes } from '../../connector-cloud/connector-bot-purposes'
 import { ConnectorBotGoogle } from '../../connector-cloud/connector-bot-google'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { registerSharedBotHostsHandlers } from '../../ipc/shared-bot-hosts'
 
 const handlers = new Map<string, (...args: unknown[]) => unknown>()
 vi.mock('electron', () => ({
@@ -88,7 +89,7 @@ afterEach(async () => {
     process.env.ORCA_TEST_TEAM_SHARING = testSwitch
   }
   for (const dir of dirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 })
 
@@ -188,7 +189,6 @@ describe('the agents shared with this account', () => {
       origin: () => null,
       invites: { up: false, listen: () => {}, releaseShares: invitesStop }
     } as unknown as ConnectorCloud
-    const { registerSharedBotHostsHandlers } = await import('../../ipc/shared-bot-hosts')
     const hosts = registerSharedBotHostsHandlers({
       userDataPath: dir,
       cloud: () => cloud,
@@ -240,7 +240,6 @@ it('offers sharing in a rig forced on with no Orca Cloud to answer, signed out',
   process.env.ORCA_TEST_TEAM_SHARING = '1'
   const dir = mkdtempSync(join(tmpdir(), 'team-sharing-rig-'))
   dirs.push(dir)
-  const { registerSharedBotHostsHandlers } = await import('../../ipc/shared-bot-hosts')
   const hosts = registerSharedBotHostsHandlers({
     userDataPath: dir,
     cloud: () => null,
