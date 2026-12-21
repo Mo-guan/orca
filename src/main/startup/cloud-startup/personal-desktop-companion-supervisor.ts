@@ -141,6 +141,9 @@ export function startPersonalDesktopCompanionSupervisor(): void {
       windowsHide: true
     })
     child = spawned
+    console.info(
+      `[personal-desktop-companion] started pid=${spawned.pid ?? 'unknown'} id=${config.DESKTOP_ID} localPort=${config.ORCA_LOCAL_PORT}`
+    )
     healthyTimer = setTimeout(() => {
       delayMs = INITIAL_RESTART_DELAY_MS
     }, HEALTHY_UPTIME_MS)
