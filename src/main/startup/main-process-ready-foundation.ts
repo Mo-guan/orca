@@ -102,7 +102,9 @@ export async function initializeReadyFoundation(): Promise<void> {
   }
   scheduleWindowsToastActivatorRegistration()
   // Post-ready naming preserves packaged Keychain identity; dev already renamed before ready.
-  app.setName(identity.appName)
+  if (app.getName?.() !== 'Orca Personal') {
+    app.setName(identity.appName)
+  }
   // Older builds put an unread count on the dock icon; clear any that is still showing.
   if (process.platform === 'darwin') {
     app.dock?.setBadge('')
