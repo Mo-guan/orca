@@ -1,4 +1,5 @@
 import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
+import { basename } from 'node:path'
 import { pairedRuntimeConnectionFromOffer } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import {
   addOrUpdateEnvironmentFromPairingCode,
@@ -45,13 +46,16 @@ type VerifiedPairingCode = {
 /** Proves a pairing link reaches a compatible host that accepts it, without saving anything. */
 async function verifyPairingCode(
   pairingCode: string,
-  allowLoopback: boolean | undefined
+  allowLoopback: boolean | undefined,
+  allowPersonalRelayBridge = false
 ): Promise<VerifiedPairingCode | RemotePairingFailure> {
   const parsed = parseHostAccessLink(pairingCode)
   if (!parsed.ok) {
     return { ok: false, kind: 'access-link-invalid', message: parsed.message }
   }
-  if (parsed.value.endpointKind === 'loopback' && !allowLoopback) {
+  const isPersonalRelayBridge =
+    allowPersonalRelayBridge && parsed.value.displayEndpoint === '127.0.0.1:16768'
+  if (parsed.value.endpointKind === 'loopback' && !allowLoopback && !isPersonalRelayBridge) {
     return {
       ok: false,
       kind: 'host-unreachable',
@@ -98,7 +102,11 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
   userDataPath: string,
   args: VerifyAndAddRuntimeEnvironmentArgs
 ): Promise<VerifyAndAddRuntimeEnvironmentResult> {
-  const verified = await verifyPairingCode(args.pairingCode, args.allowLoopback)
+  const verified = await verifyPairingCode(
+    args.pairingCode,
+    args.allowLoopback,
+    basename(userDataPath) === 'Orca Personal'
+  )
   if (!verified.ok) {
     return verified
   }
