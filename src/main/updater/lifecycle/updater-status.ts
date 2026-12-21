@@ -108,8 +108,17 @@ export abstract class UpdaterStatus extends BaseUpdaterState {
     }
   }
 
+  protected closePersonalLocalFeed(): void {
+    const feed = this.activePersonalLocalFeed
+    this.activePersonalLocalFeed = null
+    if (feed) {
+      void feed.close()
+    }
+  }
+
   protected restoreReleaseUpdateSource(): void {
     this.closeLocalBuildFeed()
+    this.closePersonalLocalFeed()
     this.activeUpdateSource = 'release'
     this.isPinnedBuildActive = false
     if (this.autoUpdater) {

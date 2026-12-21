@@ -40,6 +40,7 @@ export function registerAutoUpdaterHandlers({
   isQuitAndInstallHandoffActive,
   hasInstallableDownloadedVersion,
   isLocalBuildCheck,
+  isPersonalLocalFeedActive,
   isPinnedBuildCheck,
   shouldHandleUpdaterErrorEvent,
   clearUpdateAvailableEventPending,
@@ -160,8 +161,11 @@ export function registerAutoUpdaterHandlers({
         }
 
         // A concurrent error during the fetch must not leave stale available state.
+        const releaseUrlPatch = isPersonalLocalFeedActive?.()
+          ? {}
+          : releaseRepo.getPersonalReleaseUrlPatch(info.version)
         setAvailableVersion(info.version)
-        setAvailableReleaseUrl(releaseRepo.getPersonalReleaseUrlForVersion(info.version))
+        setAvailableReleaseUrl(releaseUrlPatch.releaseUrl ?? null)
         void prestageBunAotRuntimeForUpdate(info.version)
         // Dev jumps must not suppress real background checks by persisting lastUpdateCheckAt.
         if (!isLocalBuildCheck() && !isPinnedBuildCheck()) {
@@ -181,8 +185,7 @@ export function registerAutoUpdaterHandlers({
             state: 'available',
             version: info.version,
             changelog,
-            ...releaseRepo.getPersonalReleaseUrlPatch(info.version),
-            // Tell clients this host cannot self-update before offering a download.
+            ...releaseUrlPatch,
             ...(isExternallyManagedLinuxInstall() ? { externallyManaged: true } : {})
           },
           {

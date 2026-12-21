@@ -44,6 +44,7 @@ import {
   getActiveLatestDownloadFeedUrl,
   syncActiveReleaseRepoFromAppName
 } from '../releases/updater-release-repo'
+import { startPersonalLocalFeedMonitor } from '../releases/personal-local-feed-watch'
 
 export type UpdaterSetupOptions = {
   getMainWindow?: () => BrowserWindow | null
@@ -280,6 +281,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       isQuitAndInstallHandoffActive: () => this.isQuitAndInstallHandoffActive(),
       hasInstallableDownloadedVersion: () => this.hasInstallableDownloadedVersion(),
       isLocalBuildCheck: () => this.activeUpdateSource === 'local',
+      isPersonalLocalFeedActive: () => this.activePersonalLocalFeed !== null,
       // Explicit pinned jumps may target versions older than the running build.
       isPinnedBuildCheck: () => this.isPinnedBuildActive,
       shouldHandleUpdaterErrorEvent: () => this.shouldHandleUpdaterErrorEvent(),
@@ -332,6 +334,12 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       forceImmediate: Boolean(
         previousPolicy?.forceUpdates || requiredMinimumVersion(previousPolicy, app.getVersion())
       )
+    })
+    this.personalLocalFeedWatcher?.close()
+    this.personalLocalFeedWatcher = startPersonalLocalFeedMonitor({
+      getCurrentVersion: () => app.getVersion(),
+      isEnabled: () => this.areBackgroundUpdateChecksEnabled(),
+      triggerCheck: () => this.runBackgroundUpdateCheck()
     })
   }
 }
