@@ -1,6 +1,7 @@
 import { sharedHostPhoneGrants } from '../../../../bots/shared-with-me/runtime-environment-shared-hosts'
 import type { ClientSockets } from '../client-sockets'
-import { isSupersededMobileTokenRow, type DeviceEntry } from './device-entry'
+import type { DeviceEntry } from './device-entry'
+import { expandDeviceRevocations } from './expand-device-revocations'
 import type { HostPairingIdentity } from './host-pairing-identity'
 import type { RelayPairingLink } from './relay-pairing-link'
 import type { RevokedCredentialCleanup } from './revoked-credential-cleanup'
@@ -25,55 +26,10 @@ export class PairedDeviceRemoval {
     if (!registry || roots.length === 0) {
       return registry !== null
     }
-    const allDevices = registry.listDevices({ fresh: true })
-    const childrenByDeviceId = new Map<string, DeviceEntry[]>()
-    for (const device of allDevices) {
-      for (const parent of [device.parentDeviceId, device.forkedFrom, device.createdByDeviceId]) {
-        if (parent !== undefined) {
-          const children = childrenByDeviceId.get(parent)
-          if (children) {
-            children.push(device)
-          } else {
-            childrenByDeviceId.set(parent, [device])
-          }
-        }
-      }
-    }
-    const plan: DeviceEntry[] = []
-    const revokedIds = new Set<string>()
-    const remaining = [...roots]
-    const expandRevocations = (): void => {
-      for (let index = 0; index < remaining.length; index++) {
-        const device = remaining[index]
-        if (!revokedIds.has(device.deviceId)) {
-          revokedIds.add(device.deviceId)
-          plan.push(device)
-          for (const child of childrenByDeviceId.get(device.deviceId) ?? []) {
-            remaining.push(child)
-          }
-        }
-      }
-    }
-    expandRevocations()
-    // Hidden mobile bearer anchors have no separate UI row; revoking their last fork cleans up the anchor, Relay binding, and push registration.
-    for (const device of allDevices) {
-      if (
-        !revokedIds.has(device.deviceId) &&
-        isSupersededMobileTokenRow(device, allDevices) &&
-        allDevices
-          .filter(
-            (candidate) =>
-              candidate.scope === 'mobile' &&
-              candidate.credentialKind === 'device-key' &&
-              candidate.ephemeral !== true &&
-              candidate.forkedFrom === device.deviceId
-          )
-          .every((fork) => revokedIds.has(fork.deviceId))
-      ) {
-        remaining.push(device)
-        expandRevocations()
-      }
-    }
+    const { plan, revokedIds } = expandDeviceRevocations(
+      registry.listDevices({ fresh: true }),
+      roots
+    )
     // Keep cleanup facts in the registry if the Relay outbox cannot accept the revoke.
     for (const device of plan) {
       // Any device Relay admits (a phone, or a computer paired over Relay) loses its credential there.
