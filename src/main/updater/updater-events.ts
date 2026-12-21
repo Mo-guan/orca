@@ -19,6 +19,7 @@ import { isExternallyManagedLinuxInstall } from './linux-package/linux-update-pa
 import * as linuxPackageRecovery from './linux-package/linux-package-update-recovery'
 import { preExtractDownloadedAppImageUpdate } from '../cli/appimage/appimage-copy-pre-extraction'
 import { prestageBunAotRuntimeForUpdate } from '../bun-runtime/bun-aot-runtime-lifecycle'
+import * as releaseRepo from './releases/updater-release-repo'
 
 const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
@@ -65,6 +66,7 @@ export function registerAutoUpdaterHandlers({
   shouldSuppressMissingManifestPrereleaseFallbackEvent,
   suppressMissingManifestPrereleaseFallbackPromiseFailure,
   offerAvailableVersion,
+  setAvailableReleaseUrl,
   clearUserInitiatedCheck
 }: UpdaterHandlerContext): void {
   registerMacUpdaterEvents({
@@ -159,6 +161,7 @@ export function registerAutoUpdaterHandlers({
 
         // A concurrent error during the fetch must not leave stale available state.
         offerAvailableVersion(info.version)
+        setAvailableReleaseUrl(releaseRepo.getPersonalReleaseUrlForVersion(info.version))
         // Dev jumps must not suppress real background checks by persisting lastUpdateCheckAt.
         if (!isLocalBuildCheck() && !isPinnedBuildCheck()) {
           if (missingManifestFallback || publishingWindowLastGoodCheck) {
@@ -177,6 +180,7 @@ export function registerAutoUpdaterHandlers({
             state: 'available',
             version: info.version,
             changelog,
+            ...releaseRepo.getPersonalReleaseUrlPatch(info.version),
             // Tell clients this host cannot self-update before offering a download.
             ...(isExternallyManagedLinuxInstall() ? { externallyManaged: true } : {})
           },

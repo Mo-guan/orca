@@ -30,7 +30,7 @@ export class AvailableUpdate {
     this.offeredReleaseUrl = null
   }
 
-  setReleaseUrl(url: string): void {
+  setReleaseUrl(url: string | null): void {
     this.offeredReleaseUrl = url
   }
 
