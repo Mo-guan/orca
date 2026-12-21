@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs'
+import type * as ConnectorOrigin from './connector-origin'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -48,7 +49,8 @@ vi.mock('../../shared/app-lifecycle/app-environment', () => ({
   hasAppEnvironment: () => true,
   getAppEnvironment: () => ({ isPackaged: () => false, getVersion: () => '1.0.0' })
 }))
-vi.mock('./connector-origin', () => ({
+vi.mock('./connector-origin', async (importOriginal) => ({
+  ...(await importOriginal<typeof ConnectorOrigin>()),
   resolveConnectorOrigin: () => state.fake.origin
 }))
 vi.mock('./connector-token-mint', () => ({
