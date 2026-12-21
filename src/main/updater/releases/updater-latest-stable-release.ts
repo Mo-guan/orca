@@ -8,8 +8,11 @@ import {
 } from './updater-release-readiness'
 import { raceWithAbort } from './updater-release-delay'
 import { isHeldForDaemonProtocol } from './updater-daemon-protocol-hold'
+import {
+  getActiveLatestReleaseRedirectPathRegex,
+  getActiveLatestReleaseUrl
+} from './updater-release-repo'
 
-const LATEST_RELEASE_URL = 'https://github.com/stablyai/orca/releases/latest'
 let inFlightLatestReleaseTag: Promise<string | null> | null = null
 
 async function resolveLatestStableTagName(signal?: AbortSignal): Promise<string | null> {
@@ -22,13 +25,15 @@ async function resolveLatestStableTagName(signal?: AbortSignal): Promise<string 
   }
   const load = (async (): Promise<string | null> => {
     try {
+      const latestReleaseUrl = getActiveLatestReleaseUrl()
+      const redirectPathRe = getActiveLatestReleaseRedirectPathRegex()
       // Resolve only the release-page redirect; installer redirects continue on to signed storage URLs.
-      const response = await requestReleaseHead(LATEST_RELEASE_URL, 'manual')
+      const response = await requestReleaseHead(latestReleaseUrl, 'manual')
       if (!response?.redirectUrl || response.statusCode < 300 || response.statusCode >= 400) {
         return null
       }
-      const target = new URL(response.redirectUrl, LATEST_RELEASE_URL)
-      const match = target.pathname.match(/^\/stablyai\/orca\/releases\/tag\/([^/]+)$/)
+      const target = new URL(response.redirectUrl, latestReleaseUrl)
+      const match = target.pathname.match(redirectPathRe)
       if (target.origin !== 'https://github.com' || !match) {
         return null
       }
