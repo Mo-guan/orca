@@ -198,10 +198,19 @@ export async function signOutCurrentOrcaProfile(
   }
 }
 
+const reconnectRequired = (
+  active: Parameters<typeof getOrcaProfileAuthStatusFromProfile>[0],
+  userDataPath: string
+): { status: 'reconnect-required'; auth: OrcaProfileAuthStatus } => ({
+  status: 'reconnect-required',
+  auth: getOrcaProfileAuthStatusFromProfile(active, userDataPath)
+})
+
 export async function createCloudLinkedOrcaProfile(
   userDataPath: string,
   args: CreateCloudLinkedOrcaProfileArgs,
-  initialize?: (profileId: string) => void | Promise<void>
+  initialize?: (profileId: string) => void | Promise<void>,
+  mayCommit: () => boolean = () => true
 ): Promise<CreateCloudLinkedOrcaProfileResult> {
   const active = ensureActiveOrcaProfile(userDataPath)
   const currentAuth = () => getCurrentOrcaProfileAuthStatus(userDataPath)
@@ -209,10 +218,7 @@ export async function createCloudLinkedOrcaProfile(
     if (isOrcaCloudDevAuthEnabled()) {
       const result = await createDevCloudLinkedOrcaProfile(active, userDataPath, args, initialize)
       if (result.status !== 'created') {
-        return {
-          status: 'reconnect-required',
-          auth: getOrcaProfileAuthStatusFromProfile(active, userDataPath)
-        }
+        return reconnectRequired(active, userDataPath)
       }
       return {
         status: 'created',
@@ -235,8 +241,8 @@ export async function createCloudLinkedOrcaProfile(
       userDataPath,
       (session) => createOrcaCloudProfile(configState.config, session, args)
     )
-    if (operation.status !== 'ok') {
-      return { status: 'reconnect-required', auth: currentAuth() }
+    if (!mayCommit() || operation.status !== 'ok') {
+      return reconnectRequired(active, userDataPath)
     }
     const created = operation.value
     const list = await createCloudLinkedOrcaProfileRecord(
@@ -269,10 +275,7 @@ export async function selectCurrentOrcaProfileOrg(
   if (isOrcaCloudDevAuthEnabled()) {
     const result = selectDevOrcaCloudOrg(active, userDataPath, orgId)
     if (result.status !== 'updated') {
-      return {
-        status: 'reconnect-required',
-        auth: getOrcaProfileAuthStatusFromProfile(active, userDataPath)
-      }
+      return reconnectRequired(active, userDataPath)
     }
     return {
       status: 'selected',
@@ -297,7 +300,7 @@ export async function selectCurrentOrcaProfileOrg(
       orgId
     })
     if (!list) {
-      return { status: 'reconnect-required', auth: currentAuth() }
+      return reconnectRequired(active, userDataPath)
     }
     return {
       status: 'selected',
