@@ -84,6 +84,17 @@ export function registerAutoUpdaterHandlers({
     sendStatus
   })
 
+  const scheduleNextCheck = (retry: unknown, userInitiated: boolean): void => {
+    if (retry) {
+      scheduleAutomaticUpdateCheck(AUTO_UPDATE_RETRY_INTERVAL_MS)
+      return
+    }
+    recordCompletedUpdateCheck()
+    if (!userInitiated) {
+      scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
+    }
+  }
+
   autoUpdater.on('checking-for-update', () => {
     if (!markUpdateCheckEventAttempt()) {
       return
@@ -124,15 +135,7 @@ export function registerAutoUpdaterHandlers({
       (compareVersions(info.version, app.getVersion()) <= 0 || daemonProtocolError)
     ) {
       clearAvailableUpdateContext()
-      if (missingManifestFallback || publishingWindowLastGoodCheck) {
-        // A missing primary manifest is transient; retain the short retry cadence.
-        scheduleAutomaticUpdateCheck(AUTO_UPDATE_RETRY_INTERVAL_MS)
-      } else {
-        recordCompletedUpdateCheck()
-        if (!wasUserInitiated) {
-          scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
-        }
-      }
+      scheduleNextCheck(missingManifestFallback || publishingWindowLastGoodCheck, wasUserInitiated)
       sendStatus(
         getRetainedLinuxPackageManualInstallStatus() ?? {
           state: 'not-available',
@@ -169,15 +172,10 @@ export function registerAutoUpdaterHandlers({
         void prestageBunAotRuntimeForUpdate(info.version)
         // Dev jumps must not suppress real background checks by persisting lastUpdateCheckAt.
         if (!isLocalBuildCheck() && !isPinnedBuildCheck()) {
-          if (missingManifestFallback || publishingWindowLastGoodCheck) {
-            // Keep probing until the newest release finishes publishing.
-            scheduleAutomaticUpdateCheck(AUTO_UPDATE_RETRY_INTERVAL_MS)
-          } else {
-            recordCompletedUpdateCheck()
-            if (!wasUserInitiated) {
-              scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
-            }
-          }
+          scheduleNextCheck(
+            missingManifestFallback || publishingWindowLastGoodCheck,
+            wasUserInitiated
+          )
         }
 
         publishUpdateOffer(
@@ -219,15 +217,7 @@ export function registerAutoUpdaterHandlers({
     setUserInitiatedCheck(false)
     clearAvailableUpdateContext()
     if (!localBuildCheck && !pinnedBuildCheck) {
-      if (missingManifestFallback || publishingWindowLastGoodCheck) {
-        // Transient publishing-window results must not defer checks for a full day.
-        scheduleAutomaticUpdateCheck(AUTO_UPDATE_RETRY_INTERVAL_MS)
-      } else {
-        recordCompletedUpdateCheck()
-        if (!wasUserInitiated) {
-          scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
-        }
-      }
+      scheduleNextCheck(missingManifestFallback || publishingWindowLastGoodCheck, wasUserInitiated)
     }
     const unsupportedSystemUpdate = getUnsupportedSystemUpdate(info, app.getVersion())
     // Preserve manual-install recovery when a recheck finds no newer release.
