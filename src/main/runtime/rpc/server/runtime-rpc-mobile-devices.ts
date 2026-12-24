@@ -27,6 +27,7 @@ import { RuntimeRpcRequestAdmission } from './runtime-rpc-request-admission'
 import { droppedDelegatedPhones, mayMintDelegatedDevices } from './pairing/delegated-mobile-devices'
 import { hostsRuntimeChildren } from './pairing/wsl-orcad-runtime-children'
 import { scopeCloudRelayPairings } from './pairing/cloud-relay-pairing-scope'
+import { expandDeviceRevocations } from './pairing/expand-device-revocations'
 import { settleRemovedPairedClient } from '../../orchestration/federation/client-asks/client-ask-queue'
 import { sharedHostPhoneGrants } from '../../../ipc/runtime-environments/requests/runtime-environment-shared-hosts'
 import { forgetPairedDeviceBrowserTabs } from '../../browser/client-pages/client-hosted-browser-tab-records'
@@ -130,55 +131,10 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     if (!registry || roots.length === 0) {
       return registry !== null
     }
-    const allDevices = registry.listDevices({ fresh: true })
-    const childrenByDeviceId = new Map<string, DeviceEntry[]>()
-    for (const device of allDevices) {
-      for (const parent of [device.parentDeviceId, device.forkedFrom, device.createdByDeviceId]) {
-        if (parent !== undefined) {
-          const children = childrenByDeviceId.get(parent)
-          if (children) {
-            children.push(device)
-          } else {
-            childrenByDeviceId.set(parent, [device])
-          }
-        }
-      }
-    }
-    const plan: DeviceEntry[] = []
-    const revokedIds = new Set<string>()
-    const remaining = [...roots]
-    const expandRevocations = (): void => {
-      for (let index = 0; index < remaining.length; index++) {
-        const device = remaining[index]
-        if (!revokedIds.has(device.deviceId)) {
-          revokedIds.add(device.deviceId)
-          plan.push(device)
-          for (const child of childrenByDeviceId.get(device.deviceId) ?? []) {
-            remaining.push(child)
-          }
-        }
-      }
-    }
-    expandRevocations()
-    // Hidden mobile bearer anchors have no separate UI row; revoking their last fork cleans up the anchor, Relay binding, and push registration.
-    for (const device of allDevices) {
-      if (
-        !revokedIds.has(device.deviceId) &&
-        isSupersededMobileTokenRow(device, allDevices) &&
-        allDevices
-          .filter(
-            (candidate) =>
-              candidate.scope === 'mobile' &&
-              candidate.credentialKind === 'device-key' &&
-              candidate.ephemeral !== true &&
-              candidate.forkedFrom === device.deviceId
-          )
-          .every((fork) => revokedIds.has(fork.deviceId))
-      ) {
-        remaining.push(device)
-        expandRevocations()
-      }
-    }
+    const { plan, revokedIds } = expandDeviceRevocations(
+      registry.listDevices({ fresh: true }),
+      roots
+    )
     // Keep cleanup facts in the registry if the Relay outbox cannot accept the revoke.
     for (const device of plan) {
       // Any device Relay admits (a phone, or a computer paired over Relay) loses its credential there.
