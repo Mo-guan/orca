@@ -1,7 +1,6 @@
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
-import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import type { ReleaseBuildListOptions } from '../releases/updater-release-build-cache'
 import {
   managesUpdates,
@@ -27,12 +26,11 @@ import { createUpdaterDiagnosticLogger } from '../linux-package/linux-package-in
 import { LinuxPackageRecoveryActions } from '../linux-package/updater-package-recovery'
 import { configureMacShipItScheduling } from '../mac-install/macos-shipit-scheduling'
 import type { UpdateNudgeStore } from '../nudges/update-nudge-campaign'
-import { getServeUpdateHandoffFailure } from '../serve-update-handoff'
+import { reportServeUpdateHandoffFailure } from '../serve-update-handoff'
 import { reportUpdateBlockedMarker } from '../update-blocked-marker'
 import { createUpdaterCollaborators } from '../updater-collaborators'
 import { registerAutoUpdaterHandlers } from '../updater-events'
 import { createUpdaterHandlerContext } from '../updater-handler-context'
-import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 import { handleElectronUpdaterProxyLogin } from './electron-updater-proxy-session'
 import { RemoteServerUpdates } from './remote-server-updates'
 import { sameTeamUpdateRestartScope } from './team-update-restart-record'
@@ -213,21 +211,7 @@ export class UpdaterSetup {
     requiredRestart.connect(opts?.teamRestart)
     preparation.connect(opts ?? {})
 
-    const serveHandoffFailure = getServeUpdateHandoffFailure()
-    if (serveHandoffFailure) {
-      recordUpdaterLifecycle(
-        'headless_serve_handoff_failed',
-        { reason: serveHandoffFailure.reason },
-        { level: 'warn', message: 'Supervised serve update did not complete' }
-      )
-      status.send({
-        state: 'error',
-        ...updaterCodedMessage('serveUpdateIncomplete', { reason: serveHandoffFailure.reason }),
-        failurePhase: 'install',
-        version: serveHandoffFailure.targetVersion,
-        userInitiated: true
-      })
-    }
+    reportServeUpdateHandoffFailure((next) => status.send(next))
 
     if (!app.isPackaged) {
       return
