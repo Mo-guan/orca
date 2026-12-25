@@ -2,7 +2,6 @@ import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
-import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import type { ReleaseBuildListOptions } from '../releases/updater-release-build-cache'
 import {
   managesUpdates,
@@ -27,8 +26,7 @@ import { createUpdaterDiagnosticLogger } from '../linux-package/linux-package-in
 import { LinuxPackageRecoveryActions } from '../linux-package/updater-package-recovery'
 import type { UpdateNudgeStore } from '../nudges/update-nudge-campaign'
 import { registerAutoUpdaterHandlers } from '../updater-events'
-import { getServeUpdateHandoffFailure } from '../serve-update-handoff'
-import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
+import { reportServeUpdateHandoffFailure } from '../serve-update-handoff'
 import { reportUpdateBlockedMarker } from '../update-blocked-marker'
 import { UpdaterDownloadInstall } from './updater-download-install'
 import type { TeamRestartOptions } from './updater-required-restart'
@@ -182,21 +180,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     this.updateInstallMode = opts?.installMode ?? 'interactive'
     this.lastInstallDeferralVersion = { download: null, install: null }
 
-    const serveHandoffFailure = getServeUpdateHandoffFailure()
-    if (serveHandoffFailure) {
-      recordUpdaterLifecycle(
-        'headless_serve_handoff_failed',
-        { reason: serveHandoffFailure.reason },
-        { level: 'warn', message: 'Supervised serve update did not complete' }
-      )
-      this.sendStatus({
-        state: 'error',
-        ...updaterCodedMessage('serveUpdateIncomplete', { reason: serveHandoffFailure.reason }),
-        failurePhase: 'install',
-        version: serveHandoffFailure.targetVersion,
-        userInitiated: true
-      })
-    }
+    reportServeUpdateHandoffFailure((status) => this.sendStatus(status))
 
     if (!app.isPackaged) {
       return
