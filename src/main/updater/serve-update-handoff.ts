@@ -14,6 +14,9 @@ import {
 } from '../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
 import { isSameUserDataPath } from '../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
+import { updaterCodedMessage } from '../../shared/updater/updater-failure-copy'
+import type { UpdateStatus } from '../../shared/updater/update-status-types'
+import { recordUpdaterLifecycle } from './updater-lifecycle-diagnostics'
 
 function getConfiguredHandoffPath(): string | null {
   const configuredPath = process.env[SERVE_UPDATE_HANDOFF_PATH_ENV]
@@ -143,6 +146,25 @@ export function getServeUpdateHandoffFailure(): {
   } catch {
     return null
   }
+}
+
+export function reportServeUpdateHandoffFailure(sendStatus: (status: UpdateStatus) => void): void {
+  const serveHandoffFailure = getServeUpdateHandoffFailure()
+  if (!serveHandoffFailure) {
+    return
+  }
+  recordUpdaterLifecycle(
+    'headless_serve_handoff_failed',
+    { reason: serveHandoffFailure.reason },
+    { level: 'warn', message: 'Supervised serve update did not complete' }
+  )
+  sendStatus({
+    state: 'error',
+    ...updaterCodedMessage('serveUpdateIncomplete', { reason: serveHandoffFailure.reason }),
+    failurePhase: 'install',
+    version: serveHandoffFailure.targetVersion,
+    userInitiated: true
+  })
 }
 
 function writeHandoffState(path: string, state: ServeUpdateHandoffState): boolean {
