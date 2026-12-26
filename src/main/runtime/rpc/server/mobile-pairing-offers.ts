@@ -262,6 +262,7 @@ export class MobilePairingOffers {
     })
   }
 
+  /** Supersedes any in-flight Relay pairing mint and waits for the queue to drain. */
   async cancelAndDrain(): Promise<void> {
     this.generation += 1
     await this.queue
