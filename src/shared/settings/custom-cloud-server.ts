@@ -1,4 +1,4 @@
-import { isRecord } from '../agent-status/child-work/agent-status-child-work-value-guards'
+import { isRecord } from '../validation/record'
 import { cleanCloudServiceOrigin, cleanCloudServiceUrl } from '../network/cloud-service-url'
 
 export type CustomCloudServerSettings = {
