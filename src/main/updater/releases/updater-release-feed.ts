@@ -21,13 +21,13 @@ export abstract class UpdaterReleaseFeed extends UpdaterInstallExecution {
       this.closePersonalLocalFeed()
       try {
         const localFeed = await tryStartPersonalLocalFeed(currentVersion)
-        if (attemptId !== null && !this.isActiveUpdateCheckAttempt(attemptId)) {
+        if (attemptId !== null && !this.checkAttempts.isActive(attemptId)) {
           await localFeed?.close()
           return 'not-available'
         }
         if (localFeed) {
           this.activePersonalLocalFeed = localFeed
-          this.clearPrereleaseFallbackContext()
+          this.prereleaseFallback.clear()
           this.clearPublishingWindowLastGoodCheck()
           this.delayedUpdate = null
           this.getAutoUpdater().disableDifferentialDownload = true

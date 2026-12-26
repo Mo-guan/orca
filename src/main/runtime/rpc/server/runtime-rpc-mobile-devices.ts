@@ -112,9 +112,12 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     }
   }
 
+  protected cancelAndDrainMobilePairingOffers(): Promise<void> {
+    return Promise.resolve()
+  }
+
   async revokeCloudRelayPairings(director: string | null): Promise<void> {
-    this.mobilePairingOfferGeneration += 1
-    await this.mobileRelayPairingOfferQueue
+    await this.cancelAndDrainMobilePairingOffers()
     const phones = scopeCloudRelayPairings(this.deviceRegistry, this.relayRevokeOutbox, director)
     if (!this.revokeDevicesNow(phones)) {
       throw new Error('relay_pairing_cleanup_failed')
